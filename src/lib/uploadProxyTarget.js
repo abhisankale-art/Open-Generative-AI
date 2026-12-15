@@ -93,13 +93,13 @@ export function getApiKeyFromRequest(request) {
     const authHeader = request.headers.get('Authorization');
     if (authHeader && authHeader.startsWith('Bearer ')) {
         const token = authHeader.substring(7).trim();
-        if (token) return token;
+        if (token && token !== '__SERVER_CONFIGURED__') return token;
     }
     const headerKey = request.headers.get('x-api-key');
-    if (headerKey && headerKey.trim()) {
+    if (headerKey && headerKey !== '__SERVER_CONFIGURED__' && headerKey.trim()) {
         return headerKey.trim();
     }
-    return null;
+    return process.env.MUAPI_API_KEY?.trim() || null;
 }
 
 const BLOCKED_EXTENSIONS = new Set([

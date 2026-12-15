@@ -24,7 +24,7 @@
     "agents-automation": "الوكلاء والأتمتة"
   },
   "shell": {
-    "brand": "OpenGenerativeAI",
+    "brand": "AdCanvas AI",
     "studioFallback": "الاستوديو",
     "expandSidebar": "توسيع الشريط الجانبي",
     "collapseSidebar": "طي الشريط الجانبي",
@@ -55,7 +55,7 @@
     "ariaLabel": "نشاط التوليد والإشعارات"
   },
   "apiKeyModal": {
-    "title": "Open Generative AI",
+    "title": "AdCanvas AI",
     "subtitlePrefix": "أدخل",
     "subtitleSuffix": "مفتاح API لتبدأ الإنشاء",
     "close": "إغلاق",

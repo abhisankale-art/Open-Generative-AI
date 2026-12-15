@@ -3,10 +3,9 @@ import { NextResponse } from 'next/server';
 const MUAPI_BASE = 'https://api.muapi.ai';
 
 function getApiKey(request) {
-    // Only accept x-api-key header. Cookie-based auth is removed for security:
-    // cookies without HttpOnly flag can be stolen by any XSS (CWE-522).
     const headerKey = request.headers.get('x-api-key');
-    return headerKey || null;
+    if (headerKey && headerKey !== '__SERVER_CONFIGURED__') return headerKey.trim();
+    return process.env.MUAPI_API_KEY?.trim() || null;
 }
 
 function cleanHeaders(request) {
@@ -37,9 +36,6 @@ export async function GET(request, { params }) {
             method: 'GET',
         });
         const data = await response.json();
-        if (path.includes('get-workflow-def')) {
-            console.log(`[proxy GET] get-workflow-def response: is_owner=${data?.is_owner}, workflow_id=${data?.workflow_id}`);
-        }
         return NextResponse.json(data, { status: response.status });
     } catch (error) {
         return NextResponse.json({ error: error.message }, { status: 500 });
@@ -62,19 +58,12 @@ export async function POST(request, { params }) {
 
     try {
         const body = await request.arrayBuffer();
-        // Decode body to see what workflow_id is being sent
-        try {
-            const parsed = JSON.parse(Buffer.from(body).toString('utf-8'));
-            console.log(`[proxy POST] body: workflow_id=${parsed.workflow_id}, source_workflow_id=${parsed.source_workflow_id}, name=${parsed.name}`);
-        } catch(e) { /* ignore decode errors */ }
-
         const response = await fetch(targetUrl, {
             method: 'POST',
             headers,
             body
         });
         const data = await response.json();
-        console.log(`[proxy POST] response: status=${response.status}`, JSON.stringify(data).slice(0, 200));
         return NextResponse.json(data, { status: response.status });
     } catch (error) {
         return NextResponse.json({ error: error.message }, { status: 500 });

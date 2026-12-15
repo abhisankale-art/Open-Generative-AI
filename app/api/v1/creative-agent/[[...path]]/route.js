@@ -5,12 +5,12 @@ const MUAPI_BASE = 'https://api.muapi.ai';
 function getApiKey(request) {
     const authHeader = request.headers.get('Authorization');
     if (authHeader && authHeader.startsWith('Bearer ')) {
-        return authHeader.substring(7);
+        const token = authHeader.substring(7).trim();
+        if (token && token !== '__SERVER_CONFIGURED__') return token;
     }
     const headerKey = request.headers.get('x-api-key');
-    if (headerKey) return headerKey;
-    // Cookie-based auth removed for security: no HttpOnly flag exposes key to XSS (CWE-522)
-    return null;
+    if (headerKey && headerKey !== '__SERVER_CONFIGURED__') return headerKey.trim();
+    return process.env.MUAPI_API_KEY?.trim() || null;
 }
 
 function cleanHeaders(request) {

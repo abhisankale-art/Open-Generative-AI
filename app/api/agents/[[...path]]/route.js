@@ -3,10 +3,9 @@ import { NextResponse } from 'next/server';
 const MUAPI_BASE = 'https://api.muapi.ai';
 
 function getApiKey(request) {
-    // Only accept x-api-key header. Cookie-based auth is removed for security:
-    // cookies without HttpOnly flag can be stolen by XSS (CWE-522).
     const headerKey = request.headers.get('x-api-key');
-    return headerKey || null;
+    if (headerKey && headerKey !== '__SERVER_CONFIGURED__') return headerKey.trim();
+    return process.env.MUAPI_API_KEY?.trim() || null;
 }
 
 function cleanHeaders(request) {
