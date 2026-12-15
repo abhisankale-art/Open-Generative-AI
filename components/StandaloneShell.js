@@ -346,6 +346,7 @@ export default function StandaloneShell({ locale = 'en' }) {
   const [activeTab, setActiveTab] = useState(getInitialTab());
 
   const [balance, setBalance] = useState(null);
+  const [credits, setCredits] = useState(null);
   const [showSettings, setShowSettings] = useState(false);
   const [isHeaderVisible, setIsHeaderVisible] = useState(true);
   const [hasMounted, setHasMounted] = useState(false);
@@ -453,6 +454,17 @@ export default function StandaloneShell({ locale = 'en' }) {
     }
   }, []);
 
+  const fetchCredits = useCallback(async () => {
+    try {
+      const response = await fetch('/api/credits', { cache: 'no-store' });
+      if (!response.ok) return;
+      const data = await response.json();
+      setCredits(typeof data.credits === 'number' ? data.credits : null);
+    } catch (error) {
+      console.error('Credits fetch failed:', error);
+    }
+  }, []);
+
   const makeSuccessCallback = useCallback((tabId) => (data) => {
     const tab = TABS.find(t => t.id === tabId);
     pushNotification({
@@ -461,7 +473,8 @@ export default function StandaloneShell({ locale = 'en' }) {
       label: tab?.label || tabId,
       resultUrl: data?.url || null,
     });
-  }, [pushNotification]);
+    void fetchCredits();
+  }, [fetchCredits, pushNotification]);
 
   const makeErrorCallback = useCallback((tabId) => (errorOrMessage) => {
     const tab = TABS.find(t => t.id === tabId);
@@ -470,7 +483,8 @@ export default function StandaloneShell({ locale = 'en' }) {
       : (errorOrMessage?.message || errorOrMessage?.error || String(errorOrMessage || 'Generation failed'));
     pushNotification({ type: 'error', tabId, label: tab?.label || tabId, message });
     if (apiKey) void fetchBalance(apiKey);
-  }, [apiKey, fetchBalance, pushNotification]);
+    void fetchCredits();
+  }, [apiKey, fetchBalance, fetchCredits, pushNotification]);
 
   const makeGenerationStartCallback = useCallback((tabId) => () => {
     setGenerationCounts((previous) => ({
@@ -573,7 +587,8 @@ export default function StandaloneShell({ locale = 'en' }) {
 
   useEffect(() => {
     setHasMounted(true);
-  }, [fetchBalance]);
+    void fetchCredits();
+  }, [fetchBalance, fetchCredits]);
 
   const handleKeySave = useCallback((key) => {
     localStorage.setItem(STORAGE_KEY, key);
@@ -760,11 +775,21 @@ export default function StandaloneShell({ locale = 'en' }) {
           <div className="flex-shrink-0 flex items-center gap-3">
             <ThemeToggle />
             <div className="flex items-center gap-2.5 bg-white/5 px-3 py-1.5 rounded-full border border-white/5 transition-colors">
-              <div className="w-2 h-2 rounded-full bg-green-500 animate-pulse" />
+              <div className="w-2 h-2 rounded-full bg-[#22d3ee] animate-pulse" />
               <span className="text-xs font-bold text-white/90">
-                ${balance !== null ? `${balance}` : '---'}
+                {credits !== null ? `${credits} Credits` : '--- Credits'}
               </span>
             </div>
+
+            <button
+              onClick={async () => {
+                await fetch('/api/auth/logout', { method: 'POST' }).catch(() => {});
+                window.location.href = '/login';
+              }}
+              className="flex items-center px-3 py-1.5 rounded-md border border-white/10 bg-white/5 text-[13px] font-bold text-white/80 hover:text-white hover:bg-white/10 hover:border-white/20 transition-colors"
+            >
+              Log Out
+            </button>
 
             <button
               onClick={() => setShowSettings(true)}

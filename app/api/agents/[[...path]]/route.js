@@ -1,4 +1,5 @@
 import { NextResponse } from 'next/server';
+import { isNewGenerationRequest, requireCredits, deductOneCredit } from '@/lib/credits';
 
 const MUAPI_BASE = 'https://api.muapi.ai';
 
@@ -56,10 +57,21 @@ export async function POST(request, { params }) {
     // NOTE: credential logging removed for security (CWE-200)
     if (apiKey) headers.set('x-api-key', apiKey);
 
+    let creditCheck = null;
+    if (isNewGenerationRequest(request.nextUrl?.pathname || new URL(request.url).pathname, 'POST')) {
+        creditCheck = await requireCredits();
+        if (!creditCheck.ok) {
+            return NextResponse.json(creditCheck.body, { status: creditCheck.status });
+        }
+    }
+
     try {
         const body = await request.arrayBuffer();
         const response = await fetch(targetUrl, { method: 'POST', headers, body });
         const data = await response.json();
+        if (creditCheck && response.ok) {
+            await deductOneCredit(creditCheck.user.id, creditCheck.profile.credits, creditCheck.admin);
+        }
         return NextResponse.json(data, { status: response.status });
     } catch (error) {
         return NextResponse.json({ error: error.message }, { status: 500 });

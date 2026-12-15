@@ -1,4 +1,5 @@
 import { NextResponse } from 'next/server';
+import { createServerClient } from '@supabase/ssr';
 import { getLocaleFromPathname } from './lib/locales';
 
 function addSecurityHeaders(response) {
@@ -21,7 +22,7 @@ function addSecurityHeaders(response) {
     return response;
 }
 
-export function middleware(request) {
+export async function middleware(request) {
     const url = request.nextUrl;
 
     // Catch requests to /api/workflow, /api/app, and /api/v1
@@ -31,21 +32,52 @@ export function middleware(request) {
 
     if (isMuApi) {
         // Exclude paths that have their own dedicated route handlers with custom logic
-        const isHandledByRoute = url.pathname.startsWith('/api/v1/creative-agent') ||
-                                url.pathname.startsWith('/api/v1/get_upload_url') ||
-                                url.pathname.startsWith('/api/v1/upload-binary');
-
-        if (url.pathname.startsWith('/api/v1') && !isHandledByRoute) {
-            const targetUrl = new URL(url.pathname + url.search, 'https://api.muapi.ai');
-            const rewriteResponse = NextResponse.rewrite(targetUrl);
-            return addSecurityHeaders(rewriteResponse);
+        const isV1CatchAll = url.pathname.startsWith('/api/v1/');
+        if (isV1CatchAll) {
+            // /api/v1/* is handled by app/api/v1/[[...path]]/route.js so
+            // generation requests can pass through server-side credit checks.
+            return addSecurityHeaders(NextResponse.next());
         }
     }
 
-    // Plain response header carrying the locale derived from the URL path
-    // (same "set in middleware, read via headers() in the root layout"
-    // trick the main muapi client uses — see docs/localization.md).
-    const response = NextResponse.next();
+    let supabaseResponse = NextResponse.next({
+        request,
+    });
+
+    const supabase = createServerClient(
+        process.env.NEXT_PUBLIC_SUPABASE_URL,
+        process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY,
+        {
+            cookies: {
+                getAll() {
+                    return request.cookies.getAll();
+                },
+                setAll(cookiesToSet) {
+                    cookiesToSet.forEach(({ name, value }) => {
+                        request.cookies.set(name, value);
+                    });
+                    supabaseResponse = NextResponse.next({ request });
+                    cookiesToSet.forEach(({ name, value, options }) => {
+                        supabaseResponse.cookies.set(name, value, options);
+                    });
+                },
+            },
+        }
+    );
+
+    const { data: { user } } = await supabase.auth.getUser();
+    const isProtected =
+        url.pathname === '/' ||
+        url.pathname === '/studio' ||
+        url.pathname.startsWith('/studio/');
+
+    if (isProtected && !user) {
+        const loginUrl = new URL('/login', request.url);
+        return NextResponse.redirect(loginUrl);
+    }
+
+    // Plain response header carrying the locale derived from the URL path.
+    const response = supabaseResponse;
     response.headers.set('x-locale', getLocaleFromPathname(url.pathname));
     return addSecurityHeaders(response);
 }
