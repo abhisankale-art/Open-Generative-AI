@@ -2,6 +2,7 @@
 
 import { useState, useEffect, useRef, useCallback } from "react";
 import { uploadFile, generateMarketingStudioAd } from "../muapi.js";
+import { showToast } from "../utils/toast.js";
 import { scopedPersistKey, migrateLegacyPersistKey } from "../persistKey.js";
 import MobileGenerationActions, {
   GenerationCopyButtons,
@@ -412,7 +413,7 @@ export default function MarketingStudio({
         try {
           const url = await uploadFile(apiKey, file, (pct) => setUploadProgress(p => ({ ...p, additional: pct })));
           setAdditionalImages(prev => [...prev, url].slice(0, 6));
-        } catch (err) { alert(err.message); }
+        } catch (err) { showToast(err.message); }
       }
     } else {
       const file = files[0];
@@ -420,14 +421,14 @@ export default function MarketingStudio({
         const url = await uploadFile(apiKey, file, (pct) => setUploadProgress(p => ({ ...p, [target]: pct })));
         if (target === 'product') setProductImage(url);
         else setAvatarImage(url);
-      } catch (err) { alert(err.message); }
+      } catch (err) { showToast(err.message); }
     }
     setUploadProgress(p => ({ ...p, [target]: 0 }));
   };
 
   const handleGenerate = async () => {
-    if (!prompt.trim()) return alert(copy.errors.missingScript);
-    if (!productImage) return alert(copy.errors.missingProductImage);
+    if (!prompt.trim()) return showToast(copy.errors.missingScript);
+    if (!productImage) return showToast(copy.errors.missingProductImage);
 
     onGenerationStart?.();
     setIsGenerating(true);

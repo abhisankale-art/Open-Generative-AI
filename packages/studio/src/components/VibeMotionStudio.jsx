@@ -29,6 +29,7 @@ import {
 import en from "../messages/en/vibeMotionStudio.json";
 import zh from "../messages/zh/vibeMotionStudio.json";
 import { resolveCopy } from "../i18nUtils";
+import useCreditPricing from "../useCreditPricing.js";
 
 // ── helpers ───────────────────────────────────────────────────────────────────
 async function downloadFile(url, filename) {
@@ -80,6 +81,7 @@ export default function VibeMotionStudio({
   locale = "en",
 }) {
   const copy = resolveCopy(en, zh, locale);
+  const { getCost } = useCreditPricing();
   const LEGACY_PERSIST_KEY = "hg_vibe_motion_studio_persistent";
   const PERSIST_KEY = scopedPersistKey(LEGACY_PERSIST_KEY, apiKey);
   useEffect(() => {
@@ -710,7 +712,12 @@ export default function VibeMotionStudio({
               ) : editMode ? (
                 <span>{copy.generateButton.remix}</span>
               ) : (
-                <span>{copy.generateButton.generate}</span>
+                <span>
+                  {copy.generateButton.generate}
+                  {getCost("motion-graphics") !== null
+                    ? ` • ${getCost("motion-graphics")} ${getCost("motion-graphics") === 1 ? "Credit" : "Credits"}`
+                    : ""}
+                </span>
               )}
             </PromptAction>
           </PromptFooter>

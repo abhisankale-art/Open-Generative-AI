@@ -70,8 +70,30 @@ async function submitAndPoll(endpoint, payload, key, onRequestId, maxAttempts = 
     });
     if (!response.ok) {
         const errText = await response.text();
+        if (response.status === 402 && typeof window !== 'undefined') {
+            let detail = {};
+            try {
+                detail = JSON.parse(errText);
+            } catch {
+                detail = {};
+            }
+            window.dispatchEvent(new CustomEvent('credits:insufficient', {
+                detail: {
+                    required: Number(detail.required) || 0,
+                    remaining: Number(detail.remaining) || 0,
+                }
+            }));
+        }
         notifyAuthRequired(response.status, errText);
         throw new Error(`API Request Failed: ${response.status} ${response.statusText} - ${errText.slice(0, 100)}`);
+    }
+    if (typeof window !== 'undefined' && response.headers.has('X-Credits-Remaining')) {
+        window.dispatchEvent(new CustomEvent('credits:updated', {
+            detail: {
+                cost: Number(response.headers.get('X-Credits-Cost')) || 0,
+                remaining: Number(response.headers.get('X-Credits-Remaining')),
+            }
+        }));
     }
     const submitData = await response.json();
     const requestId = submitData.request_id || submitData.id;
@@ -368,7 +390,7 @@ export async function generateAudio(apiKey, params) {
 
 export function uploadFile(apiKey, file, onProgress) {
     return new Promise((resolve, reject) => {
-        const url = `${BASE_URL}/api/v1/upload_file`;
+        const url = BASE_URL === '/api' ? '/api/v1/upload-binary' : `${BASE_URL}/api/v1/upload_file`;
         const formData = new FormData();
         formData.append('file', file);
 
@@ -407,12 +429,12 @@ export function uploadFile(apiKey, file, onProgress) {
                 let detail = xhr.statusText;
                 try {
                     const errObj = JSON.parse(xhr.responseText);
-                    detail = errObj.detail || detail;
+                    detail = errObj.error || errObj.detail || detail;
                 } catch (e) {
                     // fallback to statusText
                 }
-                notifyAuthRequired(xhr.status, detail);
-                reject(new Error(`File upload failed: ${xhr.status} - ${detail}`));
+                if (xhr.status === 401) notifyAuthRequired(xhr.status, detail);
+                reject(new Error(typeof detail === 'string' ? detail : JSON.stringify(detail)));
             }
         };
 

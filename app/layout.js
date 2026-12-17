@@ -2,6 +2,7 @@ import './globals.css';
 import { Inter } from "next/font/google";
 import { headers } from 'next/headers';
 import { getLocaleConfig } from '@/lib/locales';
+import AdCanvasToasts from '@/components/AdCanvasToasts';
 
 const inter = Inter({
   variable: "--font-inter",
@@ -26,7 +27,10 @@ export default async function RootLayout({ children }) {
         {/* Apply the saved theme before first paint to avoid a dark flash. */}
         <script dangerouslySetInnerHTML={{ __html: "try{if(localStorage.getItem('theme')==='light')document.documentElement.setAttribute('data-theme','light')}catch(e){}" }} />
       </head>
-      <body className={inter.variable}>{children}</body>
+      <body className={inter.variable}>
+        {children}
+        <AdCanvasToasts />
+      </body>
     </html>
   );
 }

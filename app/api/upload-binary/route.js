@@ -1,8 +1,15 @@
 import { NextResponse } from 'next/server';
 import { validateUploadProxyTarget, getApiKeyFromRequest, isBlockedFileType } from '../../../src/lib/uploadProxyTarget';
+import { createClient } from '@/lib/supabase/server';
 
 export async function POST(request) {
     try {
+        const supabase = await createClient();
+        const { data: { user }, error: authError } = await supabase.auth.getUser();
+        if (authError || !user) {
+            return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+        }
+
         const apiKey = getApiKeyFromRequest(request);
         if (!apiKey) {
             return NextResponse.json({ error: 'Unauthorized: Missing API key' }, { status: 401 });

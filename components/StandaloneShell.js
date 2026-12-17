@@ -348,14 +348,15 @@ export default function StandaloneShell({ locale = 'en' }) {
   const [balance, setBalance] = useState(null);
   const [credits, setCredits] = useState(null);
   const [showSettings, setShowSettings] = useState(false);
+  const [showCreditsModal, setShowCreditsModal] = useState(false);
+  const [creditShortfall, setCreditShortfall] = useState(null);
+  const [checkoutPackId, setCheckoutPackId] = useState(null);
+  const [checkoutMessage, setCheckoutMessage] = useState('');
   const [isHeaderVisible, setIsHeaderVisible] = useState(true);
   const [hasMounted, setHasMounted] = useState(false);
 
   // Sidebar Collapsed & Mobile Drawer State
-  const [isSidebarCollapsed, setIsSidebarCollapsed] = useState(() => {
-    if (typeof window !== 'undefined') return localStorage.getItem('sidebar_collapsed') === 'true';
-    return false;
-  });
+  const [isSidebarCollapsed, setIsSidebarCollapsed] = useState(false);
   const [isMobileOpen, setIsMobileOpen] = useState(false);
   const [expandedCategoryId, setExpandedCategoryId] = useState(() => (
     getNavigationCategory(getInitialTab())?.id || NAVIGATION_CATEGORIES[0].id
@@ -462,6 +463,50 @@ export default function StandaloneShell({ locale = 'en' }) {
       setCredits(typeof data.credits === 'number' ? data.credits : null);
     } catch (error) {
       console.error('Credits fetch failed:', error);
+    }
+  }, []);
+
+  useEffect(() => {
+    const handleInsufficientCredits = (event) => {
+      const { required, remaining } = event.detail || {};
+      if (typeof remaining === 'number') setCredits(remaining);
+      setCreditShortfall({
+        required: Number(required) || 0,
+        remaining: Number(remaining) || 0,
+      });
+      setCheckoutMessage('');
+      setShowCreditsModal(true);
+    };
+    const handleCreditsUpdated = (event) => {
+      const remaining = Number(event.detail?.remaining);
+      if (Number.isFinite(remaining)) setCredits(remaining);
+      else void fetchCredits();
+    };
+
+    window.addEventListener('credits:insufficient', handleInsufficientCredits);
+    window.addEventListener('credits:updated', handleCreditsUpdated);
+    return () => {
+      window.removeEventListener('credits:insufficient', handleInsufficientCredits);
+      window.removeEventListener('credits:updated', handleCreditsUpdated);
+    };
+  }, [fetchCredits]);
+
+  const handleBuyCredits = useCallback(async (packId) => {
+    setCheckoutPackId(packId);
+    setCheckoutMessage('');
+    try {
+      const response = await fetch('/api/checkout', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ packId }),
+      });
+      const data = await response.json();
+      if (!response.ok) throw new Error(data.message || 'Unable to start checkout.');
+      setCheckoutMessage(data.message || 'Checkout is not available yet.');
+    } catch (error) {
+      setCheckoutMessage(error.message || 'Unable to start checkout.');
+    } finally {
+      setCheckoutPackId(null);
     }
   }, []);
 
@@ -586,6 +631,7 @@ export default function StandaloneShell({ locale = 'en' }) {
   }, [activeTab]);
 
   useEffect(() => {
+    setIsSidebarCollapsed(localStorage.getItem('sidebar_collapsed') === 'true');
     setHasMounted(true);
     void fetchCredits();
   }, [fetchBalance, fetchCredits]);
@@ -780,6 +826,17 @@ export default function StandaloneShell({ locale = 'en' }) {
                 {credits !== null ? `${credits} Credits` : '--- Credits'}
               </span>
             </div>
+            <button
+              type="button"
+              onClick={() => {
+                setCreditShortfall(null);
+                setCheckoutMessage('');
+                setShowCreditsModal(true);
+              }}
+              className="rounded-full border border-[#22d3ee]/35 bg-[#22d3ee]/10 px-3 py-1.5 text-xs font-bold text-[#67e8f9] transition-colors hover:border-[#22d3ee]/70 hover:bg-[#22d3ee]/20"
+            >
+              Buy Credits
+            </button>
 
             <button
               onClick={async () => {
@@ -1178,6 +1235,83 @@ export default function StandaloneShell({ locale = 'en' }) {
               </button>
             </div>
           </div>
+        </div>
+      )}
+
+      {showCreditsModal && (
+        <div
+          className="fixed inset-0 z-[300] flex items-center justify-center bg-black/75 p-4 backdrop-blur-sm"
+          onMouseDown={(event) => {
+            if (event.target === event.currentTarget) setShowCreditsModal(false);
+          }}
+        >
+          <section
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="credits-modal-title"
+            className="w-full max-w-3xl rounded-2xl border border-white/10 bg-[#101114] p-5 text-white shadow-2xl sm:p-7"
+          >
+            <div className="mb-6 flex items-start justify-between gap-4">
+              <div>
+                <p className="mb-1 text-[11px] font-bold uppercase tracking-[0.18em] text-[#22d3ee]">AdCanvas AI</p>
+                <h2 id="credits-modal-title" className="text-xl font-bold sm:text-2xl">Buy Credits</h2>
+                <p className="mt-1 text-sm text-white/55">Your balance: <span className="font-semibold text-white/90">{credits ?? '—'} credits</span></p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setShowCreditsModal(false)}
+                aria-label="Close credits modal"
+                className="flex h-8 w-8 items-center justify-center rounded-lg border border-white/10 text-white/60 transition-colors hover:bg-white/10 hover:text-white"
+              >
+                ×
+              </button>
+            </div>
+
+            {creditShortfall && (
+              <div role="alert" className="mb-5 rounded-xl border border-amber-400/25 bg-amber-400/[0.08] px-4 py-3 text-sm text-amber-100">
+                You need {creditShortfall.required} credit{creditShortfall.required === 1 ? '' : 's'} for this generation, but you have {creditShortfall.remaining} remaining.
+              </div>
+            )}
+
+            <div className="grid gap-3 md:grid-cols-3">
+              {[
+                { id: 'starter', name: 'Starter', price: 10, credits: 100 },
+                { id: 'creator', name: 'Creator', price: 25, credits: 300, popular: true },
+                { id: 'pro', name: 'Pro', price: 49, credits: 700 },
+              ].map((pack) => (
+                <div
+                  key={pack.id}
+                  className={`relative flex flex-col rounded-xl border p-4 ${
+                    pack.popular
+                      ? 'border-[#22d3ee]/60 bg-[#22d3ee]/[0.07] shadow-[0_0_24px_rgba(34,211,238,0.08)]'
+                      : 'border-white/10 bg-white/[0.025]'
+                  }`}
+                >
+                  {pack.popular && (
+                    <span className="absolute -top-2.5 right-3 rounded-full bg-[#22d3ee] px-2.5 py-1 text-[9px] font-extrabold uppercase tracking-wider text-[#071114]">
+                      Most Popular
+                    </span>
+                  )}
+                  <h3 className="text-sm font-bold text-white/90">{pack.name}</h3>
+                  <p className="mt-3 text-3xl font-extrabold">${pack.price}</p>
+                  <p className="mt-1 text-sm text-white/55">{pack.credits} Credits</p>
+                  <button
+                    type="button"
+                    disabled={checkoutPackId !== null}
+                    onClick={() => void handleBuyCredits(pack.id)}
+                    className="mt-5 h-10 rounded-lg border border-[#22d3ee]/30 bg-[#22d3ee]/10 text-xs font-bold text-[#67e8f9] transition-colors hover:bg-[#22d3ee]/20 disabled:cursor-wait disabled:opacity-50"
+                  >
+                    {checkoutPackId === pack.id ? 'Connecting...' : 'Choose pack'}
+                  </button>
+                </div>
+              ))}
+            </div>
+            {checkoutMessage && (
+              <p role="status" className="mt-4 rounded-lg border border-white/10 bg-white/[0.04] px-3 py-2.5 text-sm text-white/75">
+                {checkoutMessage}
+              </p>
+            )}
+          </section>
         </div>
       )}
     </div>

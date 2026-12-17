@@ -4,6 +4,7 @@ import { useState, useEffect, useRef, useCallback, useMemo, useId } from "react"
 import toast, { Toaster } from "react-hot-toast";
 import { generateVideo, generateI2V, processV2V, uploadFile } from "../muapi.js";
 import { formatErrorMessage } from "../utils/formatError.js";
+import { showToast } from "../utils/toast.js";
 import { scopedPersistKey, migrateLegacyPersistKey } from "../persistKey.js";
 import DrawModal from "./DrawModal.jsx";
 import ModelParameterControls from "./ModelParameterControls.jsx";
@@ -43,6 +44,7 @@ import {
 } from "../groupedVideoParameters.js";
 import { migrateSeedanceResolutionSelection } from "../seedanceParameters.js";
 import { getVideoAspectRatioLabel, getVideoDurationLabel, getVideoModeDescription } from "../videoModelCopy.js";
+import useCreditPricing from "../useCreditPricing.js";
 import {
   buildReferenceParams,
   getModelMediaCapabilities,
@@ -441,7 +443,7 @@ function seedanceToolLabel(tool, copy, includeAction = false) {
   ].filter(Boolean).join(" · ");
 }
 
-function ModelDropdown({ selectedModel, onSelect, onClose, copy = en }) {
+function ModelDropdown({ selectedModel, onSelect, onClose, copy = en, getCost }) {
   const [search, setSearch] = useState("");
   const selectedEntry = videoModelPickerEntryByVariantId.get(selectedModel);
   const selectedModelProvider = selectedEntry?.family.provider || "all";
@@ -567,6 +569,8 @@ function ModelDropdown({ selectedModel, onSelect, onClose, copy = en }) {
   const renderItem = (entry, label = entry.name) => {
     const { family } = entry;
     const isSelected = selectedEntry === entry;
+    const entryModel = entry.defaultVariant?.model;
+    const creditCost = getCost(entryModel?.id, entryModel?.endpoint);
     return (
     <button
       type="button"
@@ -597,9 +601,16 @@ function ModelDropdown({ selectedModel, onSelect, onClose, copy = en }) {
           </div>
         )}
         <div className="flex flex-col gap-0.5 min-w-0">
-          <span className="text-xs font-bold text-white tracking-tight truncate">
-            {label}
-          </span>
+          <div className="flex items-center gap-2 min-w-0">
+            <span className="text-xs font-bold text-white tracking-tight truncate">
+              {label}
+            </span>
+            {creditCost !== null && (
+              <span className="shrink-0 rounded-full bg-white/5 px-1.5 py-0.5 text-[9px] font-semibold text-white/55">
+                {creditCost} cr
+              </span>
+            )}
+          </div>
           <div className="flex items-center gap-1.5">
             {selectedProvider === "all" && family.provider_name && (
               <span className="text-[9px] text-white/40">
@@ -783,6 +794,7 @@ export default function VideoStudio({
   locale = "en",
 }) {
   const copy = useMemo(() => resolveCopy(en, zh, locale), [locale]);
+  const { getCost } = useCreditPricing();
   const LEGACY_PERSIST_KEY = "hg_video_studio_persistent";
   const PERSIST_KEY = scopedPersistKey(LEGACY_PERSIST_KEY, apiKey);
   useEffect(() => {
@@ -1586,7 +1598,7 @@ export default function VideoStudio({
       const selectedFiles = Array.from(files);
       const tooLarge = selectedFiles.find((file) => file.size > maxBytes);
       if (tooLarge) {
-        alert(copy.errors.labelExceedsLimit.replace('{label}', label).replace('{limit}', Math.round(maxBytes / 1024 / 1024)));
+        showToast(copy.errors.labelExceedsLimit.replace('{label}', label).replace('{limit}', Math.round(maxBytes / 1024 / 1024)));
         return [];
       }
       setUploading(true);
@@ -1609,7 +1621,7 @@ export default function VideoStudio({
             : [],
         );
         if (failures.length > 0) {
-          alert(copy.errors.labelUploadFailed
+          showToast(copy.errors.labelUploadFailed
             .replace('{label}', label)
             .replace('{message}', failures.join('\n')));
         }
@@ -1618,7 +1630,7 @@ export default function VideoStudio({
         );
       } catch (err) {
         console.error(`[VideoStudio] ${label} upload failed:`, err);
-        alert(copy.errors.labelUploadFailed.replace('{label}', label).replace('{message}', err.message));
+        showToast(copy.errors.labelUploadFailed.replace('{label}', label).replace('{message}', err.message));
         return [];
       } finally {
         setUploading(false);
@@ -1863,7 +1875,7 @@ export default function VideoStudio({
     const file = e.target.files[0];
     if (!file) return;
     if (file.size > 10 * 1024 * 1024) {
-      alert(copy.errors.imageExceeds10MB);
+      showToast(copy.errors.imageExceeds10MB);
       return;
     }
     setEndImageUploading(true);
@@ -1884,7 +1896,7 @@ export default function VideoStudio({
         setUploadedEndImageUrl(url);
       }
     } catch (err) {
-      alert(`End frame upload failed: ${err.message}`);
+      showToast(`End frame upload failed: ${err.message}`);
     } finally {
       setEndImageUploading(false);
       setEndImageProgress(0);
@@ -2117,19 +2129,19 @@ export default function VideoStudio({
         };
 
     if (!selectedWorkflowId && uploadedVideoUrls.length > 0 && capabilities.video.maxItems === 0) {
-      alert(`${selectedFamily.name} does not support video references.`);
+      showToast(`${selectedFamily.name} does not support video references.`);
       return;
     }
     if (!selectedWorkflowId && uploadedImageUrls.length > 0 && capabilities.image.maxItems === 0) {
-      alert(`${selectedFamily.name} does not support image references.`);
+      showToast(`${selectedFamily.name} does not support image references.`);
       return;
     }
     if (!selectedWorkflowId && uploadedAudioUrls.length > 0 && capabilities.audio.maxItems === 0) {
-      alert(`${selectedFamily.name} does not support audio references.`);
+      showToast(`${selectedFamily.name} does not support audio references.`);
       return;
     }
     if ((currentModel?.promptRequired || veoContinuation?.promptRequired) && !trimmedPrompt) {
-      alert(copy.errors.noPromptForModel);
+      showToast(copy.errors.noPromptForModel);
       return;
     }
 
@@ -2140,33 +2152,33 @@ export default function VideoStudio({
         currentModel,
       );
       if (!validation.valid) {
-        alert(validation.message);
+        showToast(validation.message);
         return;
       }
     } else if (v2vMode) {
       if (!uploadedVideoUrl) {
-        alert(copy.errors.uploadVideoFirst);
+        showToast(copy.errors.uploadVideoFirst);
         return;
       }
       if (currentModel?.imageField && !currentModel?.imageOptional && !uploadedImageUrl) {
-        alert(copy.errors.uploadReferenceImageForMotion);
+        showToast(copy.errors.uploadReferenceImageForMotion);
         return;
       }
     } else if (isExtendMode) {
       if (!requestSource?.requestId || (selectedFamily.id === "seedance-2" && !isContinuationSourceModel(currentModel, requestSource.modelId))) {
-        alert(copy.errors.noContinuationSource.replace("{family}", selectedFamily.name));
+        showToast(copy.errors.noContinuationSource.replace("{family}", selectedFamily.name));
         return;
       }
     } else if (imageMode) {
       const requiresImage =
         currentModel?.imageField && !currentModel?.imageOptional;
       if (requiresImage && uploadedImageUrls.length === 0) {
-        alert(copy.errors.uploadAtLeastOneReferenceImage);
+        showToast(copy.errors.uploadAtLeastOneReferenceImage);
         return;
       }
     } else {
       if (!trimmedPrompt) {
-        alert(copy.errors.enterPromptToGenerate);
+        showToast(copy.errors.enterPromptToGenerate);
         return;
       }
     }
@@ -2980,6 +2992,7 @@ export default function VideoStudio({
                     <PromptPopoverHeader>{copy.dropdowns.model}</PromptPopoverHeader>
                     <ModelDropdown
                       selectedModel={selectedModel}
+                      getCost={getCost}
                       onSelect={handleModelSelect}
                       onClose={() => setOpenDropdown(null)}
                       copy={copy}
@@ -3408,7 +3421,12 @@ export default function VideoStudio({
                 </>
               ) : (
                 <>
-                  <span>{copy.controls.generate}</span>
+                  <span>
+                    {copy.controls.generate}
+                    {getCost(selectedModel, selectedVariant?.model?.endpoint, 1, selectedDuration) !== null
+                      ? ` • ${getCost(selectedModel, selectedVariant?.model?.endpoint, 1, selectedDuration)} ${getCost(selectedModel, selectedVariant?.model?.endpoint, 1, selectedDuration) === 1 ? "Credit" : "Credits"}`
+                      : ""}
+                  </span>
                 </>
               )}
             </PromptAction>

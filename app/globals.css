@@ -59,6 +59,83 @@ body {
 }
 .animate-fade-in-up { animation: fade-in-up 0.4s cubic-bezier(0.16, 1, 0.3, 1) forwards; }
 
+.adcanvas-toast-viewport {
+  position: fixed;
+  right: 20px;
+  bottom: 20px;
+  z-index: 10000;
+  display: flex;
+  width: min(420px, calc(100vw - 32px));
+  flex-direction: column;
+  gap: 10px;
+  pointer-events: none;
+}
+
+.adcanvas-toast {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  min-width: 0;
+  padding: 14px 12px;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  border-left: 3px solid var(--toast-accent);
+  border-radius: 8px;
+  background: #11161d;
+  color: #f3f4f6;
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.38);
+  pointer-events: auto;
+  animation: adcanvas-toast-in 180ms ease-out both;
+}
+
+.adcanvas-toast-icon {
+  display: grid;
+  flex: 0 0 20px;
+  width: 20px;
+  height: 20px;
+  place-items: center;
+  border: 1px solid var(--toast-accent);
+  border-radius: 50%;
+  color: var(--toast-accent);
+  font-size: 13px;
+  font-weight: 700;
+  line-height: 1;
+}
+
+.adcanvas-toast-message {
+  flex: 1;
+  min-width: 0;
+  padding-top: 1px;
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+  font-size: 13px;
+  line-height: 1.5;
+}
+
+.adcanvas-toast-close {
+  flex: 0 0 24px;
+  width: 24px;
+  height: 24px;
+  margin: -4px -2px 0 0;
+  border: 0;
+  border-radius: 4px;
+  background: transparent;
+  color: #9ca3af;
+  cursor: pointer;
+  font-size: 20px;
+  line-height: 1;
+}
+
+.adcanvas-toast-close:hover { background: rgba(255, 255, 255, 0.08); color: #fff; }
+
+@keyframes adcanvas-toast-in {
+  from { opacity: 0; transform: translateY(8px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+@media (max-width: 480px) {
+  .adcanvas-toast-viewport { right: 12px; bottom: 12px; width: calc(100vw - 24px); }
+}
+
 /* ---- Light theme (opt-in via data-theme="light"; dark is the default) ---- */
 :root[data-theme="light"] {
   color-scheme: light;

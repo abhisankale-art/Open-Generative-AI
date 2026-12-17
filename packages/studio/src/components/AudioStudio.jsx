@@ -9,6 +9,8 @@ import { audioModels, getAudioModelById } from "../models.js";
 import en from "../messages/en/audioStudio.json";
 import zh from "../messages/zh/audioStudio.json";
 import { resolveCopy } from "../i18nUtils";
+import useCreditPricing from "../useCreditPricing.js";
+import { showToast } from "../utils/toast.js";
 
 // ---------------------------------------------------------------------------
 // Upload button states
@@ -94,7 +96,7 @@ function AudioFileUploader({ label, value, onChange, apiKey, copy = en }) {
     if (!file) return;
 
     if (file.size > 20 * 1024 * 1024) {
-      alert(copy.uploader.sizeLimitError);
+      showToast(copy.uploader.sizeLimitError);
       return;
     }
 
@@ -110,7 +112,7 @@ function AudioFileUploader({ label, value, onChange, apiKey, copy = en }) {
       onChange(url);
     } catch (err) {
       setUploadState(UPLOAD_STATE.IDLE);
-      alert(copy.uploader.uploadFailedError.replace('{message}', err.message));
+      showToast(copy.uploader.uploadFailedError.replace('{message}', err.message));
     } finally {
       setProgress(0);
     }
@@ -541,6 +543,7 @@ export default function AudioStudio({
   locale = "en",
 }) {
   const copy = resolveCopy(en, zh, locale);
+  const { getCost } = useCreditPricing();
   const LEGACY_PERSIST_KEY = "hg_audio_studio_persistent";
   const PERSIST_KEY = scopedPersistKey(LEGACY_PERSIST_KEY, apiKey);
   useEffect(() => {
@@ -654,7 +657,7 @@ export default function AudioStudio({
             .then(url => {
               setParams(prev => ({ ...prev, [key]: url }));
             })
-            .catch(err => alert(copy.generate.droppedFileUploadError.replace('{message}', err.message)));
+            .catch(err => showToast(copy.generate.droppedFileUploadError.replace('{message}', err.message)));
         } else if (firstAudioListField) {
           const [key] = firstAudioListField;
           uploadFile(apiKey, audioFiles[0], () => {})
@@ -665,7 +668,7 @@ export default function AudioStudio({
                 return { ...prev, [key]: currentList };
               });
             })
-            .catch(err => alert(copy.generate.droppedFileUploadError.replace('{message}', err.message)));
+            .catch(err => showToast(copy.generate.droppedFileUploadError.replace('{message}', err.message)));
         }
       }
       onFilesHandled?.();
@@ -691,7 +694,7 @@ export default function AudioStudio({
     if (selectedModel.required) {
       for (const field of selectedModel.required) {
         if (!params[field] || (Array.isArray(params[field]) && params[field].length === 0)) {
-          alert(copy.sidebar.requiredFieldError.replace('{field}', selectedModel.inputs?.[field]?.title || field));
+          showToast(copy.sidebar.requiredFieldError.replace('{field}', selectedModel.inputs?.[field]?.title || field));
           return;
         }
       }
@@ -795,7 +798,14 @@ export default function AudioStudio({
                       model.id === selectedModelId ? "text-primary bg-primary/10 border-primary/20" : "text-zinc-200 border-transparent hover:bg-zinc-900 hover:text-white"
                     }`}
                   >
-                    <span>{model.name}</span>
+                    <span className="flex items-center justify-between gap-2">
+                      <span>{model.name}</span>
+                      {getCost(model.id, model.endpoint) !== null && (
+                        <span className="shrink-0 rounded-full bg-white/5 px-1.5 py-0.5 text-[9px] font-semibold text-white/55">
+                          {getCost(model.id, model.endpoint)} cr
+                        </span>
+                      )}
+                    </span>
                     {model.description && (
                       <span className="text-[10px] text-zinc-300 truncate max-w-[320px] font-normal">
                         {model.description}
@@ -1041,7 +1051,12 @@ export default function AudioStudio({
                 <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3">
                   <path d="M5 3l14 9-14 9V3z" />
                 </svg>
-                <span>{copy.generate.cta}</span>
+                <span>
+                  {copy.generate.cta}
+                  {getCost(selectedModelId, selectedModel?.endpoint) !== null
+                    ? ` • ${getCost(selectedModelId, selectedModel?.endpoint)} ${getCost(selectedModelId, selectedModel?.endpoint) === 1 ? "Credit" : "Credits"}`
+                    : ""}
+                </span>
               </>
             )}
           </button>

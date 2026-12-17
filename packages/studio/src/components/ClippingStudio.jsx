@@ -28,6 +28,7 @@ import {
 import en from "../messages/en/clippingStudio.json";
 import zh from "../messages/zh/clippingStudio.json";
 import { resolveCopy } from "../i18nUtils";
+import { showToast } from "../utils/toast.js";
 
 const MAX_VIDEO_SIZE_MB = 100;
 const MAX_VIDEO_SIZE_BYTES = MAX_VIDEO_SIZE_MB * 1024 * 1024;
@@ -387,7 +388,7 @@ export default function ClippingStudio({
   // ── Copy Link & Download Helpers ─────────────────────────────────────────
   const copyToClipboard = (text) => {
     navigator.clipboard.writeText(text);
-    alert(copy.alerts.urlCopied);
+    showToast(copy.alerts.urlCopied, "success");
   };
 
   const downloadVideo = async (url, title = "clipped_video") => {
@@ -492,7 +493,7 @@ export default function ClippingStudio({
   // ── Dispatch Run / Call submitAndPoll ────────────────────────────────────
   const handleGenerate = async () => {
     if (!videoUrl) {
-      alert(copy.alerts.needVideo);
+      showToast(copy.alerts.needVideo);
       return;
     }
 

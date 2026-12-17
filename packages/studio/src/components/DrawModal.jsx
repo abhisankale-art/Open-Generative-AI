@@ -1,5 +1,6 @@
 import React, { useState, useEffect, useRef } from "react";
 import { uploadFile, generateI2I } from "../muapi.js";
+import { showToast } from "../utils/toast.js";
 
 export default function DrawModal({
   isOpen,
@@ -1043,11 +1044,11 @@ export default function DrawModal({
         }
       });
 
-      alert("Generations complete!");
+      showToast("Generations complete!", "success");
       onClose();
     } catch (e) {
       console.error("[DrawModal] Generation failed:", e);
-      alert(`Generation failed: ${e.message}`);
+      showToast(`Generation failed: ${e.message}`);
     } finally {
       setGenerating(false);
     }
@@ -1876,8 +1877,9 @@ export default function DrawModal({
 
               <button
                 onClick={() =>
-                  alert(
+                  showToast(
                     "Draw to Edit: paint directly over an image, insert overlay image/text objects, drag/resize elements, or select and delete specific components.",
+                    "info",
                   )
                 }
                 title="Info"

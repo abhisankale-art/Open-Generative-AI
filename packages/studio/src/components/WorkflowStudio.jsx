@@ -2,6 +2,7 @@
 
 import { useState, useEffect, useCallback } from "react";
 import { useParams, useRouter } from "next/navigation";
+import { showToast } from "../utils/toast.js";
 import {
   getTemplateWorkflows,
   getUserWorkflows,
@@ -301,7 +302,7 @@ export default function WorkflowStudio({
       setWorkflows((prev) => prev.filter((w) => w.id !== wfId));
     } catch (err) {
       console.error("Delete failed:", err);
-      alert("Failed to delete workflow");
+      showToast("Failed to delete workflow");
     } finally {
       setIsDeletingId(null);
     }
@@ -323,7 +324,7 @@ export default function WorkflowStudio({
       setRenamingWorkflow(null);
     } catch (err) {
       console.error("Rename failed:", err);
-      alert("Failed to rename workflow");
+      showToast("Failed to rename workflow");
     }
   };
 

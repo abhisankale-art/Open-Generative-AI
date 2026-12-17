@@ -4,6 +4,7 @@ import { useState, useEffect, useRef, useCallback } from "react";
 import toast, { Toaster } from "react-hot-toast";
 import { processRecast, uploadFile } from "../muapi.js";
 import { formatErrorMessage } from "../utils/formatError.js";
+import { showToast } from "../utils/toast.js";
 import { scopedPersistKey, migrateLegacyPersistKey } from "../persistKey.js";
 import MobileGenerationActions, {
   GenerationCopyButtons,
@@ -678,7 +679,7 @@ export default function RecastStudio({
   const handleVideoPick = useCallback(
     async (file) => {
       if (file.size > 50 * 1024 * 1024) {
-        alert(copy.errors.videoTooLarge);
+        showToast(copy.errors.videoTooLarge);
         return;
       }
       setVideoState(UPLOAD_STATE.UPLOADING);
@@ -697,7 +698,7 @@ export default function RecastStudio({
         });
       } catch (err) {
         setVideoState(UPLOAD_STATE.IDLE);
-        alert(copy.errors.videoUploadFailed.replace("{message}", err.message));
+        showToast(copy.errors.videoUploadFailed.replace("{message}", err.message));
       } finally {
         setVideoProgress(0);
       }
@@ -712,7 +713,7 @@ export default function RecastStudio({
   const handleImageUpload = useCallback(
     async (file) => {
       if (file.size > 10 * 1024 * 1024) {
-        alert(copy.errors.imageTooLarge);
+        showToast(copy.errors.imageTooLarge);
         return;
       }
       setImageState(UPLOAD_STATE.UPLOADING);
@@ -731,7 +732,7 @@ export default function RecastStudio({
         });
       } catch (err) {
         setImageState(UPLOAD_STATE.IDLE);
-        alert(copy.errors.imageUploadFailed.replace("{message}", err.message));
+        showToast(copy.errors.imageUploadFailed.replace("{message}", err.message));
       } finally {
         setImageProgress(0);
       }
@@ -784,11 +785,11 @@ export default function RecastStudio({
   // ── Generation ──────────────────────────────────────────────────────────────
   const handleGenerate = async () => {
     if (!videoUrl) {
-      alert(copy.errors.missingVideo);
+      showToast(copy.errors.missingVideo);
       return;
     }
     if (!imageUrl) {
-      alert(copy.errors.missingImage);
+      showToast(copy.errors.missingImage);
       return;
     }
 

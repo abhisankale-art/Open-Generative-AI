@@ -61,6 +61,8 @@ import {
 import en from "../messages/en/imageStudio.json";
 import zh from "../messages/zh/imageStudio.json";
 import { resolveCopy } from "../i18nUtils";
+import useCreditPricing from "../useCreditPricing.js";
+import { showToast } from "../utils/toast.js";
 
 // ─── helpers ────────────────────────────────────────────────────────────────
 
@@ -195,7 +197,7 @@ function UploadButton({ apiKey, maxImages, onSelect, onClear, initialUrls = [], 
     const MAX_IMAGE_SIZE = 10 * 1024 * 1024; // 10MB
     const tooLarge = files.filter((f) => f.size > MAX_IMAGE_SIZE);
     if (tooLarge.length > 0) {
-      alert(
+      showToast(
         t.tooLargeAlert.replace("{names}", tooLarge.map((f) => f.name).join(", ")),
       );
       return;
@@ -252,7 +254,7 @@ function UploadButton({ apiKey, maxImages, onSelect, onClear, initialUrls = [], 
         }),
       );
     } catch (err) {
-      alert(t.uploadFailedAlert.replace("{message}", err.message));
+      showToast(t.uploadFailedAlert.replace("{message}", err.message));
     } finally {
       setUploading(false);
       setLastUploadProgress(0);
@@ -657,7 +659,7 @@ const PROVIDER_LOGOS = {
 
 const invertLogos = ['openai', 'blackforest', 'runway', 'ideogram', 'lightricks', 'grok'];
 
-function ModelDropdown({ selectedModel, onSelect, onClose, copy }) {
+function ModelDropdown({ selectedModel, onSelect, onClose, copy, getCost }) {
   const t = copy.modelDropdown;
   const [search, setSearch] = useState("");
   const selectedEntry = imageModelPickerEntryByVariantId.get(selectedModel);
@@ -870,6 +872,8 @@ function ModelDropdown({ selectedModel, onSelect, onClose, copy }) {
             filtered.map((entry) => {
               const { family } = entry;
               const isSelected = selectedEntry === entry;
+              const entryModel = entry.defaultVariant?.model;
+              const creditCost = getCost(entryModel?.id, entryModel?.endpoint);
               return (
               <div
                 key={entry.id}
@@ -906,9 +910,16 @@ function ModelDropdown({ selectedModel, onSelect, onClose, copy }) {
                     </div>
                   )}
                   <div className="flex flex-col gap-0.5 min-w-0">
-                    <span className="text-xs font-bold text-white tracking-tight truncate">
-                      {entry.name}
-                    </span>
+                    <div className="flex items-center gap-2 min-w-0">
+                      <span className="text-xs font-bold text-white tracking-tight truncate">
+                        {entry.name}
+                      </span>
+                      {creditCost !== null && (
+                        <span className="shrink-0 rounded-full bg-white/5 px-1.5 py-0.5 text-[9px] font-semibold text-white/55">
+                          {creditCost} cr
+                        </span>
+                      )}
+                    </div>
                     <div className="flex items-center gap-1.5">
                     {selectedProvider === "all" && family.provider_name && (
                       <span className="text-[9px] text-white/40">
@@ -980,6 +991,7 @@ export default function ImageStudio({
   locale = "en",
 }) {
   const copy = resolveCopy(en, zh, locale);
+  const { getCost } = useCreditPricing();
   const LEGACY_PERSIST_KEY = "hg_image_studio_persistent";
   const PERSIST_KEY = scopedPersistKey(LEGACY_PERSIST_KEY, apiKey);
   useEffect(() => {
@@ -1136,7 +1148,7 @@ export default function ImageStudio({
     const MAX_IMAGE_SIZE = 10 * 1024 * 1024; // 10MB
     const tooLarge = files.filter((f) => f.size > MAX_IMAGE_SIZE);
     if (tooLarge.length > 0) {
-      alert(
+      showToast(
         copy.uploadButton.tooLargeAlert.replace("{names}", tooLarge.map((f) => f.name).join(", "))
       );
       return;
@@ -1181,7 +1193,7 @@ export default function ImageStudio({
 
       handleUploadSelect({ urls, append: true });
     } catch (err) {
-      alert(copy.uploadButton.uploadFailedAlert.replace("{message}", err.message));
+      showToast(copy.uploadButton.uploadFailedAlert.replace("{message}", err.message));
     } finally {
       setGenerating(false);
     }
@@ -1369,22 +1381,22 @@ export default function ImageStudio({
 
     if (imageMode) {
       if (uploadedImageUrls.length === 0) {
-        alert(copy.errors.uploadReferenceFirst);
+        showToast(copy.errors.uploadReferenceFirst);
         return;
       }
       const modelInfo = getI2IModelById(selectedModelId);
       if (modelInfo?.swapField && !swapImageUrl) {
-        alert(copy.errors.uploadSwapFaceFirst);
+        showToast(copy.errors.uploadSwapFaceFirst);
         return;
       }
     } else {
       const imageCapability = getModelMediaCapabilities(selectedVariant?.model).image;
       if (uploadedImageUrls.length > 0 && imageCapability.maxItems === 0) {
-        alert(copy.errors.noImageReferenceSupport.replace("{name}", selectedModelDisplayName));
+        showToast(copy.errors.noImageReferenceSupport.replace("{name}", selectedModelDisplayName));
         return;
       }
       if (!prompt.trim()) {
-        alert(copy.errors.enterPromptFirst);
+        showToast(copy.errors.enterPromptFirst);
         return;
       }
     }
@@ -1728,6 +1740,7 @@ export default function ImageStudio({
                     <PromptPopoverHeader>{copy.popovers.model}</PromptPopoverHeader>
                     <ModelDropdown
                       selectedModel={selectedModelId}
+                      getCost={getCost}
                       onSelect={handleModelSelect}
                       onClose={() => setDropdownOpen(null)}
                       copy={copy}
@@ -1906,7 +1919,12 @@ export default function ImageStudio({
                 </>
               ) : (
                 <>
-                  <span>{copy.promptBar.generateButton}</span>
+                  <span>
+                    {copy.promptBar.generateButton}
+                    {getCost(selectedModelId, selectedVariant?.model?.endpoint, batchSize) !== null
+                      ? ` • ${getCost(selectedModelId, selectedVariant?.model?.endpoint, batchSize)} ${getCost(selectedModelId, selectedVariant?.model?.endpoint, batchSize) === 1 ? "Credit" : "Credits"}`
+                      : ""}
+                  </span>
                 </>
               )}
             </PromptAction>
